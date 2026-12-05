@@ -4,25 +4,118 @@ const API_BASE = (
   "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 
+const TOKEN_KEY = "odf_access_token";
 
-async function request(path, { signal } = {}) {
+
+function getToken() {
+  return sessionStorage.getItem(TOKEN_KEY);
+}
+
+
+function saveToken(token) {
+  sessionStorage.setItem(TOKEN_KEY, token);
+}
+
+
+function clearToken() {
+  sessionStorage.removeItem(TOKEN_KEY);
+}
+
+
+async function request(
+  path,
+  {
+    method = "GET",
+    body,
+    signal,
+    authenticated = true
+  } = {}
+) {
+  const headers = {
+    Accept: "application/json"
+  };
+
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const token = getToken();
+
+  if (authenticated && token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body !== undefined
+      ? JSON.stringify(body)
+      : undefined,
     signal
   });
 
-  const body = await response.json().catch(() => ({}));
+  const result = await response.json().catch(() => ({}));
 
   if (!response.ok) {
     throw new Error(
-      body.detail || "Terjadi kesalahan saat menghubungi server."
+      result.detail ||
+      "Terjadi kesalahan saat menghubungi server."
     );
   }
 
-  return body;
+  return result;
 }
 
 
 export const api = {
+  // =========================
+  // AUTENTIKASI
+  // =========================
+
+  register: (email, password) =>
+    request("/auth/register", {
+      method: "POST",
+      authenticated: false,
+      body: { email, password }
+    }),
+
+  login: async (email, password) => {
+    const result = await request("/auth/login", {
+      method: "POST",
+      authenticated: false,
+      body: { email, password }
+    });
+
+    if (!result.access_token) {
+      throw new Error("Token login tidak ditemukan.");
+    }
+
+    saveToken(result.access_token);
+
+    return result;
+  },
+
+  me: () =>
+    request("/auth/me"),
+
+  logout: async () => {
+    try {
+      return await request("/auth/logout", {
+        method: "POST"
+      });
+    } finally {
+      clearToken();
+    }
+  },
+
+  isAuthenticated: () => Boolean(getToken()),
+
+  clearToken,
+
+  // =========================
+  // PRODUK
+  // =========================
+
   products: ({
     q = "",
     page = 1,
@@ -37,11 +130,21 @@ export const api = {
   product: (id) =>
     request(`/products/${id}`),
 
+  // =========================
+  // REKOMENDASI DUPE
+  // =========================
+
   dupes: (id, maxPrice, limit = 5) =>
     request(
       `/products/${id}/dupes?max_price=${maxPrice}&limit=${limit}`
     ),
 
+  // =========================
+  // STATUS API
+  // =========================
+
   health: () =>
-    request("/health")
+    request("/health", {
+      authenticated: false
+    })
 };
