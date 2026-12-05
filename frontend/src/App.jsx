@@ -83,16 +83,299 @@ function ImagePanel({
 }
 
 
-function Header({ onHome }) {
+
+function Header({ onHome, user, onOpenAuth, onLogout, onOpenPremium }) {
   return (
     <header className="site-header">
       <Logo onHome={onHome} />
-      <span className="header-note">
-        DISCOVER YOUR NEXT LOOK
-      </span>
+
+      <div className="header-actions">
+        <button
+          className="header-button header-primary"
+          onClick={onOpenPremium}
+        >
+          Paket Premium
+        </button>
+
+        {user ? (
+          <>
+            <span className="account-badge">
+              {user.email}
+              <strong>
+                {user.plan === "premium" ? "PREMIUM" : "FREE"}
+              </strong>
+            </span>
+
+            <button
+              className="header-button"
+              onClick={onLogout}
+            >
+              Keluar
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              className="header-button"
+              onClick={() => onOpenAuth("login")}
+            >
+              Masuk
+            </button>
+
+            <button
+              className="header-button header-primary"
+              onClick={() => onOpenAuth("register")}
+            >
+              Daftar
+            </button>
+          </>
+        )}
+      </div>
     </header>
   );
 }
+
+
+function AuthPanel({
+  mode,
+  onModeChange,
+  onClose,
+  onLogin
+}) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    setLoading(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      if (mode === "register") {
+        await api.register(email, password);
+
+        setSuccess(
+          "Registrasi berhasil! Silakan masuk menggunakan akunmu."
+        );
+
+        onModeChange("login");
+        setPassword("");
+      } else {
+        await onLogin(email, password);
+        onClose();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="auth-overlay">
+      <section className="auth-card">
+        <button
+          className="auth-close"
+          onClick={onClose}
+          aria-label="Tutup"
+        >
+          ×
+        </button>
+
+        <p className="overline">DUPE FINDER ACCOUNT</p>
+
+        <h2>
+          {mode === "login" ? "Selamat datang." : "Buat akunmu."}
+        </h2>
+
+        <p className="auth-description">
+          {mode === "login"
+            ? "Masuk untuk menemukan dupe fashion favoritmu."
+            : "Daftar gratis dan mulai temukan gaya lokal favoritmu."}
+        </p>
+
+        <form onSubmit={handleSubmit}>
+          <label className="auth-field">
+            Email
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="nama@email.com"
+              autoComplete="email"
+              required
+            />
+          </label>
+
+          <label className="auth-field">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Minimal 8 karakter"
+              minLength={8}
+              maxLength={128}
+              autoComplete={
+                mode === "login"
+                  ? "current-password"
+                  : "new-password"
+              }
+              required
+            />
+          </label>
+
+          {error && (
+            <p className="auth-error">{error}</p>
+          )}
+
+          {success && (
+            <p className="auth-success">{success}</p>
+          )}
+
+          <button
+            className="primary-button auth-submit"
+            type="submit"
+            disabled={loading}
+          >
+            {loading
+              ? "Memproses..."
+              : mode === "login"
+              ? "Masuk"
+              : "Daftar Gratis"}
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          {mode === "login"
+            ? "Belum punya akun?"
+            : "Sudah punya akun?"}
+
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setSuccess("");
+              onModeChange(
+                mode === "login" ? "register" : "login"
+              );
+            }}
+          >
+            {mode === "login" ? "Daftar sekarang" : "Masuk"}
+          </button>
+        </p>
+
+        {mode === "register" && (
+          <p className="auth-free-note">
+            Pendaftaran dimulai dengan paket Free.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+
+function PremiumPage({ user, onBack }) {
+  const isPremium = user?.plan === "premium";
+
+  return (
+    <main className="premium-page">
+      <button className="back-link" onClick={onBack}>
+        ← Kembali ke katalog
+      </button>
+
+      <section className="premium-hero">
+        <p className="overline">DUPE FINDER MEMBERSHIP</p>
+
+        <h1>
+          Upgrade your style.
+          <br />
+          <em>Unlock more possibilities.</em>
+        </h1>
+
+        <p>
+          Temukan lebih banyak alternatif fashion
+          dengan pengalaman Dupe Finder Premium.
+        </p>
+      </section>
+
+      <section className="plan-grid">
+        <article className="plan-card">
+          <p className="overline">BASIC ACCESS</p>
+          <h2>Free</h2>
+
+          <div className="plan-price">
+            Rp0 <span>/ selamanya</span>
+          </div>
+
+          <div className="plan-divider" />
+
+          <ul>
+            <li>✓ Akses katalog produk</li>
+            <li>✓ Pencarian produk</li>
+            <li>✓ Maksimal 2 rekomendasi dupe</li>
+          </ul>
+
+          <button className="plan-button" disabled>
+            Paket Gratis
+          </button>
+        </article>
+
+        <article className="plan-card premium-featured">
+          <span className="premium-label">
+            RECOMMENDED
+          </span>
+
+          <p className="overline">UNLOCK EVERYTHING</p>
+          <h2>Premium</h2>
+
+          <div className="plan-price">
+            Rp10.000 <span>/ bulan</span>
+          </div>
+
+          <div className="plan-divider" />
+
+          <ul>
+            <li>✓ Semua fitur Free</li>
+            <li>✓ Maksimal 5 rekomendasi dupe</li>
+            <li>✓ Wishlist tanpa batas</li>
+            <li>✓ Riwayat pencarian lengkap</li>
+            <li>✓ Filter pencarian lanjutan</li>
+          </ul>
+
+          <button
+            className="plan-button premium-plan-button"
+            disabled
+          >
+            {isPremium
+              ? "Paket Premium Aktif"
+              : "Pembayaran Segera Hadir"}
+          </button>
+
+          {isPremium && user.premium_until && (
+            <p className="premium-expiry">
+              Berlaku sampai:{" "}
+              {new Date(user.premium_until).toLocaleDateString("id-ID")}
+            </p>
+          )}
+        </article>
+      </section>
+
+      <p className="premium-disclaimer">
+        Fitur wishlist, riwayat pencarian, dan filter lanjutan
+        masih dalam tahap pengembangan. Pembayaran Premium
+        belum tersedia.
+      </p>
+    </main>
+  );
+}
+
 
 
 function ProductCard({ product, onSelect }) {
@@ -556,15 +839,33 @@ function Comparison({ product, budget, onBack }) {
 }
 
 
+
 export default function App() {
   const [selected, setSelected] = useState(null);
   const [comparison, setComparison] = useState(null);
   const [budget, setBudget] = useState(350000);
   const [health, setHealth] = useState("checking");
 
+  const [user, setUser] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
+  const [showPremium, setShowPremium] = useState(false);
+
   const goHome = () => {
     setSelected(null);
     setComparison(null);
+    setShowPremium(false);
+  };
+
+  const openPremium = () => {
+    setSelected(null);
+    setComparison(null);
+    setShowPremium(true);
+  };
+
+  const openAuth = (mode) => {
+    setAuthMode(mode);
+    setAuthOpen(true);
   };
 
   useEffect(() => {
@@ -573,9 +874,46 @@ export default function App() {
       .catch(() => setHealth("offline"));
   }, []);
 
+  // Periksa sesi login yang masih tersimpan.
+  useEffect(() => {
+    if (!api.isAuthenticated()) return;
+
+    api.me()
+      .then((data) => setUser(data))
+      .catch(() => {
+        api.clearToken();
+        setUser(null);
+      });
+  }, []);
+
+  const handleLogin = async (email, password) => {
+    await api.login(email, password);
+
+    const profile = await api.me();
+
+    setUser(profile);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch (err) {
+      api.clearToken();
+    } finally {
+      setUser(null);
+      goHome();
+    }
+  };
+
   return (
     <div className="app-shell">
-      <Header onHome={goHome} />
+      <Header
+        onHome={goHome}
+        user={user}
+        onOpenAuth={openAuth}
+        onLogout={handleLogout}
+        onOpenPremium={openPremium}
+      />
 
       <div className="api-status">
         <span
@@ -599,11 +937,21 @@ export default function App() {
           budget={budget}
           onBack={() => setComparison(null)}
         />
+      ) : showPremium ? (
+        <PremiumPage
+          user={user}
+          onBack={() => setShowPremium(false)}
+        />
       ) : selected ? (
         <Detail
           productId={selected.id}
           onBack={goHome}
           onCompare={(p, b) => {
+            if (!user) {
+              openAuth("login");
+              return;
+            }
+
             setSelected(p);
             setBudget(b);
             setComparison(true);
@@ -612,6 +960,15 @@ export default function App() {
       ) : (
         <Catalog
           onSelect={(p) => setSelected(p)}
+        />
+      )}
+
+      {authOpen && (
+        <AuthPanel
+          mode={authMode}
+          onModeChange={setAuthMode}
+          onClose={() => setAuthOpen(false)}
+          onLogin={handleLogin}
         />
       )}
 

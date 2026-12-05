@@ -7,12 +7,14 @@ from .. import models
 from ..database import get_db
 from ..services.catalog import attrs_of, all_attribute_pairs
 from ..services.similarity import build_vocab, find_dupes
+from .auth import get_current_user
 
 
 router = APIRouter(
     prefix="/products",
     tags=["RF-004 sampai RF-007 Pencarian Dupe"]
 )
+
 
 LABEL = {
     "bahan": "Bahan",
@@ -44,11 +46,15 @@ def build_comparison(ref_attrs, dupe_attrs):
 def get_dupes(
     product_id: int,
     max_price: int = Query(..., gt=0),
-    limit: int = Query(3, ge=1, le=5),
+    limit: int = Query(5, ge=1, le=5),
     min_score: float = Query(0.5, ge=0, le=1),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
 ):
-    # Ambil produk utama
+    # =========================
+    # AMBIL PRODUK REFERENSI
+    # =========================
+
     ref = db.get(models.HighEndProduct, product_id)
 
     if not ref:
@@ -63,7 +69,25 @@ def get_dupes(
             detail="max_price harus lebih kecil dari harga produk referensi"
         )
 
-    # Ambil hanya produk yang dipetakan ke produk referensi.
+    # =========================
+    # BATAS REKOMENDASI FREEMIUM
+    # =========================
+
+    max_recommendations = (
+        5 if current_user.plan == "premium" else 2
+    )
+
+    # Pengguna tidak dapat melewati batas paket
+    # hanya dengan mengubah parameter API.
+    effective_limit = min(
+        limit,
+        max_recommendations
+    )
+
+    # =========================
+    # AMBIL PRODUK DUPE TERPETAKAN
+    # =========================
+
     D = models.DupeProduct
     R = models.DupeRecommendation
 
@@ -78,7 +102,10 @@ def get_dupes(
         )
     ).all()
 
-    # Ambil atribut setiap kandidat.
+    # =========================
+    # AMBIL ATRIBUT KANDIDAT
+    # =========================
+
     pool = [
         (candidate, attrs_of(db, "dupe", candidate.id))
         for candidate in cands
@@ -89,21 +116,27 @@ def get_dupes(
         for candidate, attrs in pool
     }
 
-    # Ambil atribut produk utama.
+    # Atribut produk referensi
     ref_attrs = attrs_of(db, "high_end", ref.id)
 
-    # Hitung cosine similarity.
+    # =========================
+    # HITUNG COSINE SIMILARITY
+    # =========================
+
     vocab = build_vocab(all_attribute_pairs(db))
 
     ranked = find_dupes(
         ref_attrs,
         pool,
         vocab,
-        limit=limit,
+        limit=effective_limit,
         min_score=min_score
     )
 
-    # Susun data hasil rekomendasi.
+    # =========================
+    # SUSUN HASIL REKOMENDASI
+    # =========================
+
     results = []
 
     for rank, (score, candidate) in enumerate(ranked, 1):
@@ -142,6 +175,10 @@ def get_dupes(
             )
         })
 
+    # =========================
+    # RESPONSE
+    # =========================
+
     return {
         "data": {
             "reference": {
@@ -155,7 +192,10 @@ def get_dupes(
         "meta": {
             "count": len(results),
             "max_price": max_price,
-            "limit": limit,
+            "limit": effective_limit,
+            "requested_limit": limit,
+            "max_recommendations": max_recommendations,
+            "plan": current_user.plan,
             "min_score": min_score
         }
     }

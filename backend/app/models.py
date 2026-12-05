@@ -8,7 +8,8 @@ from sqlalchemy import (
     Text,
     ForeignKey,
     DateTime,
-    UniqueConstraint
+    Boolean,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,11 +31,14 @@ class HighEndProduct(Base):
     brand: Mapped[str] = mapped_column(String(80))
     nama_produk: Mapped[str] = mapped_column(String(160))
     harga: Mapped[int] = mapped_column(Integer)
+
     category_id: Mapped[int] = mapped_column(
         ForeignKey("categories.id")
     )
+
     image_url: Mapped[str | None] = mapped_column(
-        Text, nullable=True
+        Text,
+        nullable=True,
     )
 
     category: Mapped[Category] = relationship()
@@ -51,19 +55,23 @@ class DupeProduct(Base):
     # Kolom lama dipertahankan untuk kompatibilitas database.
     # Tidak digunakan lagi sebagai sumber pendapatan.
     affiliate_url: Mapped[str | None] = mapped_column(
-        Text, nullable=True
+        Text,
+        nullable=True,
     )
 
     # URL halaman produk biasa, bukan URL affiliate.
     product_url: Mapped[str | None] = mapped_column(
-        Text, nullable=True
+        Text,
+        nullable=True,
     )
 
     category_id: Mapped[int] = mapped_column(
         ForeignKey("categories.id")
     )
+
     image_url: Mapped[str | None] = mapped_column(
-        Text, nullable=True
+        Text,
+        nullable=True,
     )
 
     category: Mapped[Category] = relationship()
@@ -84,6 +92,7 @@ class ProductAttribute(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     product_type: Mapped[str] = mapped_column(String(10))
     product_id: Mapped[int] = mapped_column(Integer)
+
     attribute_id: Mapped[int] = mapped_column(
         ForeignKey("attributes.id")
     )
@@ -98,15 +107,19 @@ class AffiliateClick(Base):
     __tablename__ = "affiliate_clicks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+
     dupe_id: Mapped[int] = mapped_column(
         ForeignKey("dupe_products.id")
     )
+
     reference_id: Mapped[int | None] = mapped_column(
-        Integer, nullable=True
+        Integer,
+        nullable=True,
     )
+
     clicked_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=lambda: datetime.now(timezone.utc)
+        default=lambda: datetime.now(timezone.utc),
     )
 
 
@@ -117,7 +130,7 @@ class DupeRecommendation(Base):
         UniqueConstraint(
             "high_end_product_id",
             "dupe_product_id",
-            name="uq_dupe_recommendation"
+            name="uq_dupe_recommendation",
         ),
     )
 
@@ -129,4 +142,72 @@ class DupeRecommendation(Base):
 
     dupe_product_id: Mapped[int] = mapped_column(
         ForeignKey("dupe_products.id")
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    email: Mapped[str] = mapped_column(
+        String(255),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+
+    password_hash: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    plan: Mapped[str] = mapped_column(
+        String(20),
+        default="free",
+        nullable=False,
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+    )
+
+    premium_until: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+    )
+
+    token_hash: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
     )
