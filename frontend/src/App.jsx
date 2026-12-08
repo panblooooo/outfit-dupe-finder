@@ -9,6 +9,7 @@ import React, {
 import { api } from "./api";
 import "./wishlist-page.css";
 import "./history-page.css";
+import "./advanced-filters.css";
 
 
 const CATEGORIES = [
@@ -722,6 +723,19 @@ function Comparison({
   const [wishlistBusyId, setWishlistBusyId] = useState(null);
   const [wishlistNotice, setWishlistNotice] = useState("");
   const [wishlistError, setWishlistError] = useState("");
+  const [resultMeta, setResultMeta] = useState({});
+
+  const defaultFilters = {
+    min_score: 0.5,
+    sort_by: "similarity_desc",
+    warna: "",
+    bahan: "",
+    fit: "",
+    style: ""
+  };
+
+  const [draftFilters, setDraftFilters] = useState(defaultFilters);
+  const [appliedFilters, setAppliedFilters] = useState(defaultFilters);
 
   // Cache promise untuk mencegah request dupe terkirim dua kali
   // saat React.StrictMode menjalankan ulang effect di development.
@@ -733,32 +747,44 @@ function Comparison({
     setLoading(true);
     setError("");
 
-    const requestKey = `${product.id}:${budget}`;
+    const requestKey = `${product.id}:${budget}:${JSON.stringify(appliedFilters)}`;
 
-    if (dupeRequestRef.current.key !== requestKey) {
+    if (dupeRequestRef.current.key !== requestKey || !dupeRequestRef.current.promise) {
       dupeRequestRef.current = {
         key: requestKey,
-        promise: api.dupes(product.id, budget)
+        promise: api.dupes(product.id, budget, 5, appliedFilters)
       };
     }
 
     // Effect kedua dari StrictMode memakai request yang sama, bukan
     // mengirim request baru dan membuat riwayat duplikat.
-    dupeRequestRef.current.promise
+    const currentPromise = dupeRequestRef.current.promise;
+
+    currentPromise
       .then((data) => {
-        if (active) setResult(data.data);
+        if (active) {
+          setResult(data.data);
+          setResultMeta(data.meta || {});
+        }
       })
       .catch((err) => {
         if (active) setError(err.message);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          // Hapus cache setelah request selesai agar pencarian baru
+          // dengan kombinasi filter yang sama tetap tercatat sebagai pencarian baru.
+          if (dupeRequestRef.current.promise === currentPromise) {
+            dupeRequestRef.current = { key: null, promise: null };
+          }
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [product.id, budget]);
+  }, [product.id, budget, appliedFilters]);
 
   // Ambil daftar Wishlist saat halaman rekomendasi dibuka oleh akun Premium.
   useEffect(() => {
@@ -792,6 +818,24 @@ function Comparison({
       active = false;
     };
   }, [user?.plan]);
+
+  const handleApplyFilters = () => {
+    setAppliedFilters({ ...draftFilters });
+  };
+
+  const handleResetFilters = () => {
+    const reset = {
+      min_score: 0.5,
+      sort_by: "similarity_desc",
+      warna: "",
+      bahan: "",
+      fit: "",
+      style: ""
+    };
+
+    setDraftFilters(reset);
+    setAppliedFilters(reset);
+  };
 
   const handleWishlist = async (dupeProductId) => {
     if (user?.plan !== "premium") {
@@ -870,6 +914,112 @@ function Comparison({
               Di bawah {formatPrice(budget)}
             </span>
           </div>
+
+          {user?.plan === "premium" ? (
+            <section className="advanced-filter-panel">
+              <div className="advanced-filter-heading">
+                <div>
+                  <p className="overline">PREMIUM TOOLS</p>
+                  <h3>Filter Lanjutan</h3>
+                </div>
+                <span className="advanced-filter-label">PREMIUM</span>
+              </div>
+
+              <div className="advanced-filter-grid">
+                <label className="advanced-filter-field advanced-score-field">
+                  <span>Minimum kemiripan</span>
+                  <div className="advanced-score-control">
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="1"
+                      step="0.05"
+                      value={draftFilters.min_score}
+                      onChange={(event) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          min_score: Number(event.target.value)
+                        }))
+                      }
+                    />
+                    <strong>{Math.round(draftFilters.min_score * 100)}%</strong>
+                  </div>
+                </label>
+
+                <label className="advanced-filter-field">
+                  <span>Urutkan hasil</span>
+                  <select
+                    value={draftFilters.sort_by}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        sort_by: event.target.value
+                      }))
+                    }
+                  >
+                    <option value="similarity_desc">Kemiripan tertinggi</option>
+                    <option value="price_asc">Harga termurah</option>
+                    <option value="price_desc">Harga termahal</option>
+                  </select>
+                </label>
+
+                {[
+                  ["warna", "Warna", "Semua warna"],
+                  ["bahan", "Bahan", "Semua bahan"],
+                  ["fit", "Potongan", "Semua potongan"],
+                  ["style", "Style", "Semua style"]
+                ].map(([key, label, placeholder]) => (
+                  <label className="advanced-filter-field" key={key}>
+                    <span>{label}</span>
+                    <select
+                      value={draftFilters[key]}
+                      onChange={(event) =>
+                        setDraftFilters((current) => ({
+                          ...current,
+                          [key]: event.target.value
+                        }))
+                      }
+                    >
+                      <option value="">{placeholder}</option>
+                      {(resultMeta.available_filters?.[key] || []).map((value) => (
+                        <option value={value} key={value}>{value}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+
+              <div className="advanced-filter-actions">
+                <button
+                  type="button"
+                  className="advanced-apply-button"
+                  onClick={handleApplyFilters}
+                  disabled={loading}
+                >
+                  Terapkan Filter
+                </button>
+                <button
+                  type="button"
+                  className="advanced-reset-button"
+                  onClick={handleResetFilters}
+                  disabled={loading}
+                >
+                  Reset
+                </button>
+              </div>
+            </section>
+          ) : (
+            <section className="advanced-filter-locked">
+              <div>
+                <p className="overline">PREMIUM FEATURE</p>
+                <h3>Butuh hasil yang lebih spesifik?</h3>
+                <p>Atur minimum kemiripan, urutan harga, warna, bahan, potongan, dan style dengan Filter Lanjutan.</p>
+              </div>
+              <button type="button" onClick={onOpenPremium}>
+                Lihat Paket Premium
+              </button>
+            </section>
+          )}
 
           {wishlistNotice && (
             <p className="wishlist-notice" role="status">

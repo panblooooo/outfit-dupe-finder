@@ -6,21 +6,25 @@ const API_BASE = (
 
 const TOKEN_KEY = "odf_access_token";
 
+// =========================
+// TOKEN
+// =========================
 
 function getToken() {
   return sessionStorage.getItem(TOKEN_KEY);
 }
 
-
 function saveToken(token) {
   sessionStorage.setItem(TOKEN_KEY, token);
 }
-
 
 function clearToken() {
   sessionStorage.removeItem(TOKEN_KEY);
 }
 
+// =========================
+// REQUEST API
+// =========================
 
 async function request(
   path,
@@ -66,8 +70,12 @@ async function request(
   return result;
 }
 
+// =========================
+// API
+// =========================
 
 export const api = {
+
   // =========================
   // AUTENTIKASI
   // =========================
@@ -91,7 +99,6 @@ export const api = {
     }
 
     saveToken(result.access_token);
-
     return result;
   },
 
@@ -108,7 +115,8 @@ export const api = {
     }
   },
 
-  isAuthenticated: () => Boolean(getToken()),
+  isAuthenticated: () =>
+    Boolean(getToken()),
 
   clearToken,
 
@@ -134,12 +142,54 @@ export const api = {
   // REKOMENDASI DUPE
   // =========================
 
-  dupes: (id, maxPrice, limit = 5) =>
-    request(
-      `/products/${id}/dupes?max_price=${maxPrice}&limit=${limit}`
-    ),
+  dupes: (
+    id,
+    maxPrice,
+    limit = 5,
+    filters = {}
+  ) => {
+    const safeFilters =
+      filters && typeof filters === "object"
+        ? filters
+        : {};
 
-    // =========================
+    const params = new URLSearchParams();
+
+    params.set("max_price", String(maxPrice));
+    params.set("limit", String(limit));
+
+    params.set(
+      "min_score",
+      String(safeFilters.min_score ?? 0.5)
+    );
+
+    params.set(
+      "sort_by",
+      safeFilters.sort_by || "similarity_desc"
+    );
+
+    for (const key of [
+      "warna",
+      "bahan",
+      "fit",
+      "style"
+    ]) {
+      const value = safeFilters[key];
+
+      if (
+        typeof value === "string" &&
+        value.trim()
+      ) {
+        params.set(key, value.trim());
+      }
+    }
+
+    return request(
+      `/products/${encodeURIComponent(id)}/dupes?${params.toString()}`
+    );
+  },
+
+  // =========================
   // WISHLIST PREMIUM
   // =========================
 
@@ -147,17 +197,16 @@ export const api = {
     request("/wishlist"),
 
   addWishlist: (dupeProductId) =>
-    request(`/wishlist/${dupeProductId}`, {
+    request(`/wishlist/${encodeURIComponent(dupeProductId)}`, {
       method: "POST"
     }),
 
   removeWishlist: (dupeProductId) =>
-    request(`/wishlist/${dupeProductId}`, {
+    request(`/wishlist/${encodeURIComponent(dupeProductId)}`, {
       method: "DELETE"
     }),
-  
-  
-    // =========================
+
+  // =========================
   // RIWAYAT PENCARIAN PREMIUM
   // =========================
 
@@ -165,7 +214,7 @@ export const api = {
     request("/history"),
 
   removeHistory: (historyId) =>
-    request(`/history/${historyId}`, {
+    request(`/history/${encodeURIComponent(historyId)}`, {
       method: "DELETE"
     }),
 
@@ -173,7 +222,6 @@ export const api = {
     request("/history", {
       method: "DELETE"
     }),
-
 
   // =========================
   // STATUS API

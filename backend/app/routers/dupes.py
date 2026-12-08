@@ -23,6 +23,12 @@ LABEL = {
     "style": "Style"
 }
 
+SORT_OPTIONS = [
+    "similarity_desc",
+    "price_asc",
+    "price_desc"
+]
+
 
 def build_comparison(ref_attrs, dupe_attrs):
     """Matriks perbandingan atribut produk referensi dan dupe."""
@@ -42,15 +48,107 @@ def build_comparison(ref_attrs, dupe_attrs):
     return rows
 
 
+def matches_attribute(attrs, attribute, selected_value):
+    """Periksa apakah produk memiliki nilai atribut yang dipilih."""
+    if not selected_value:
+        return True
+
+    values = attrs.get(attribute, [])
+
+    return selected_value.strip().casefold() in {
+        value.strip().casefold()
+        for value in values
+    }
+
+
+def sort_ranked_results(ranked, sort_by):
+    """Urutkan hasil rekomendasi berdasarkan pilihan pengguna."""
+
+    if sort_by == "price_asc":
+        ranked.sort(
+            key=lambda item: (
+                item[1].harga,
+                -item[0],
+                item[1].id
+            )
+        )
+
+    elif sort_by == "price_desc":
+        ranked.sort(
+            key=lambda item: (
+                -item[1].harga,
+                -item[0],
+                item[1].id
+            )
+        )
+
+    else:
+        ranked.sort(
+            key=lambda item: (
+                -item[0],
+                item[1].harga,
+                item[1].id
+            )
+        )
+
+    return ranked
+
+
 @router.get("/{product_id}/dupes")
 def get_dupes(
     product_id: int,
     max_price: int = Query(..., gt=0),
     limit: int = Query(5, ge=1, le=5),
     min_score: float = Query(0.5, ge=0, le=1),
+
+    sort_by: str = Query("similarity_desc"),
+
+    warna: str | None = Query(None, max_length=60),
+    bahan: str | None = Query(None, max_length=60),
+    fit: str | None = Query(None, max_length=60),
+    style: str | None = Query(None, max_length=60),
+
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
+    # =========================
+    # VALIDASI SORTING
+    # =========================
+
+    if sort_by not in SORT_OPTIONS:
+        raise HTTPException(
+            status_code=422,
+            detail="Pilihan pengurutan tidak valid"
+        )
+
+    # =========================
+    # AKSES FILTER PREMIUM
+    # =========================
+
+    selected_filters = {
+        "warna": warna,
+        "bahan": bahan,
+        "fit": fit,
+        "style": style
+    }
+
+    has_attribute_filter = any(
+        value is not None and value.strip()
+        for value in selected_filters.values()
+    )
+
+    has_advanced_filter = (
+        has_attribute_filter
+        or sort_by != "similarity_desc"
+        or min_score != 0.5
+    )
+
+    if current_user.plan != "premium" and has_advanced_filter:
+        raise HTTPException(
+            status_code=403,
+            detail="Filter lanjutan hanya tersedia untuk pengguna Premium"
+        )
+
     # =========================
     # AMBIL PRODUK REFERENSI
     # =========================
@@ -77,8 +175,6 @@ def get_dupes(
         5 if current_user.plan == "premium" else 2
     )
 
-    # Pengguna tidak dapat melewati batas paket
-    # hanya dengan mengubah parameter API.
     effective_limit = min(
         limit,
         max_recommendations
@@ -91,7 +187,7 @@ def get_dupes(
     D = models.DupeProduct
     R = models.DupeRecommendation
 
-    cands = db.scalars(
+    candidates = db.scalars(
         select(D)
         .join(R, R.dupe_product_id == D.id)
         .where(
@@ -108,7 +204,7 @@ def get_dupes(
 
     pool = [
         (candidate, attrs_of(db, "dupe", candidate.id))
-        for candidate in cands
+        for candidate in candidates
     ]
 
     attr_map = {
@@ -116,22 +212,54 @@ def get_dupes(
         for candidate, attrs in pool
     }
 
-    # Atribut produk referensi
-    ref_attrs = attrs_of(db, "high_end", ref.id)
+    # Pilihan filter diambil dari seluruh kandidat yang memenuhi
+    # kategori dan batas harga, bukan hanya 5 hasil teratas.
+    available_filters = {
+        attribute: sorted({
+            value
+            for _, attrs in pool
+            for value in attrs.get(attribute, [])
+        })
+        for attribute in LABEL
+    }
+
+    # =========================
+    # FILTER ATRIBUT PREMIUM
+    # =========================
+
+    filtered_pool = [
+        (candidate, attrs)
+        for candidate, attrs in pool
+        if all(
+            matches_attribute(attrs, attribute, selected_value)
+            for attribute, selected_value in selected_filters.items()
+        )
+    ]
 
     # =========================
     # HITUNG COSINE SIMILARITY
     # =========================
 
+    ref_attrs = attrs_of(db, "high_end", ref.id)
     vocab = build_vocab(all_attribute_pairs(db))
 
+    # Ambil seluruh hasil yang memenuhi min_score terlebih dahulu.
+    # Pembatasan jumlah hasil dilakukan setelah proses pengurutan.
     ranked = find_dupes(
         ref_attrs,
-        pool,
+        filtered_pool,
         vocab,
-        limit=effective_limit,
+        limit=len(filtered_pool),
         min_score=min_score
     )
+
+    # =========================
+    # URUTKAN HASIL
+    # =========================
+
+    ranked = sort_ranked_results(ranked, sort_by)
+
+    ranked = ranked[:effective_limit]
 
     # =========================
     # SUSUN HASIL REKOMENDASI
@@ -141,7 +269,6 @@ def get_dupes(
 
     for rank, (score, candidate) in enumerate(ranked, 1):
         candidate_attrs = attr_map[candidate.id]
-
         price_diff = ref.harga - candidate.harga
 
         results.append({
@@ -151,10 +278,7 @@ def get_dupes(
             "nama_produk": candidate.nama_produk,
             "harga": candidate.harga,
             "image_url": candidate.image_url,
-
-            # URL produk biasa, bukan link affiliate.
             "product_url": candidate.product_url,
-
             "attributes": candidate_attrs,
 
             "similarity": {
@@ -176,7 +300,7 @@ def get_dupes(
         })
 
     # =========================
-    # SIMPAN RIWAYAT PENCARIAN PREMIUM
+    # SIMPAN RIWAYAT PREMIUM
     # =========================
 
     if current_user.plan == "premium":
@@ -189,8 +313,7 @@ def get_dupes(
 
         db.add(history)
         db.commit()
-        
-        
+
     # =========================
     # RESPONSE
     # =========================
@@ -212,6 +335,9 @@ def get_dupes(
             "requested_limit": limit,
             "max_recommendations": max_recommendations,
             "plan": current_user.plan,
-            "min_score": min_score
+            "min_score": min_score,
+            "sort_by": sort_by,
+            "filters": selected_filters,
+            "available_filters": available_filters
         }
     }
