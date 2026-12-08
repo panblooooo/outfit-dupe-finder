@@ -408,3 +408,15 @@
   color: #b52c2c;
   font-size: 11px;
 }
+
+.overline {
+  border: none !important;
+  text-decoration: none !important;
+  background-image: none !important;
+}
+
+.overline::before,
+.overline::after {
+  content: none !important;
+  display: none !important;
+}
