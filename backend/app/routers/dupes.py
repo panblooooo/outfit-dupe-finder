@@ -176,6 +176,22 @@ def get_dupes(
         })
 
     # =========================
+    # SIMPAN RIWAYAT PENCARIAN PREMIUM
+    # =========================
+
+    if current_user.plan == "premium":
+        history = models.UserSearchHistory(
+            user_id=current_user.id,
+            high_end_product_id=ref.id,
+            max_price=max_price,
+            result_count=len(results)
+        )
+
+        db.add(history)
+        db.commit()
+        
+        
+    # =========================
     # RESPONSE
     # =========================
 

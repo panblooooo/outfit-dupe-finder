@@ -155,6 +155,25 @@ export const api = {
     request(`/wishlist/${dupeProductId}`, {
       method: "DELETE"
     }),
+  
+  
+    // =========================
+  // RIWAYAT PENCARIAN PREMIUM
+  // =========================
+
+  history: () =>
+    request("/history"),
+
+  removeHistory: (historyId) =>
+    request(`/history/${historyId}`, {
+      method: "DELETE"
+    }),
+
+  clearHistory: () =>
+    request("/history", {
+      method: "DELETE"
+    }),
+
 
   // =========================
   // STATUS API

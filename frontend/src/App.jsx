@@ -2,11 +2,13 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from "react";
 
 import { api } from "./api";
 import "./wishlist-page.css";
+import "./history-page.css";
 
 
 const CATEGORIES = [
@@ -83,7 +85,7 @@ function ImagePanel({
 }
 
 
-function Header({ onHome, user, onOpenAuth, onLogout, onOpenPremium, onOpenWishlist }) {
+function Header({ onHome, user, onOpenAuth, onLogout, onOpenPremium, onOpenWishlist, onOpenHistory }) {
   return (
     <header className="site-header">
       <Logo onHome={onHome} />
@@ -103,6 +105,13 @@ function Header({ onHome, user, onOpenAuth, onLogout, onOpenPremium, onOpenWishl
               onClick={onOpenWishlist}
             >
               {user.plan === "premium" ? "Wishlist" : "Wishlist Premium"}
+            </button>
+
+            <button
+              className="header-button"
+              onClick={onOpenHistory}
+            >
+              {user.plan === "premium" ? "Riwayat" : "Riwayat Premium"}
             </button>
 
             <span className="account-badge">
@@ -374,9 +383,8 @@ function PremiumPage({ user, onBack }) {
       </section>
 
       <p className="premium-disclaimer">
-        Fitur Wishlist sudah tersedia untuk pengguna Premium.
-        Riwayat pencarian dan filter lanjutan masih dalam tahap
-        pengembangan. Pembayaran Premium belum tersedia.
+        Fitur Wishlist dan Riwayat Pencarian sudah tersedia untuk pengguna Premium.
+        Filter lanjutan masih dalam tahap pengembangan. Pembayaran Premium belum tersedia.
       </p>
     </main>
   );
@@ -715,13 +723,28 @@ function Comparison({
   const [wishlistNotice, setWishlistNotice] = useState("");
   const [wishlistError, setWishlistError] = useState("");
 
+  // Cache promise untuk mencegah request dupe terkirim dua kali
+  // saat React.StrictMode menjalankan ulang effect di development.
+  const dupeRequestRef = useRef({ key: null, promise: null });
+
   useEffect(() => {
     let active = true;
 
     setLoading(true);
     setError("");
 
-    api.dupes(product.id, budget)
+    const requestKey = `${product.id}:${budget}`;
+
+    if (dupeRequestRef.current.key !== requestKey) {
+      dupeRequestRef.current = {
+        key: requestKey,
+        promise: api.dupes(product.id, budget)
+      };
+    }
+
+    // Effect kedua dari StrictMode memakai request yang sama, bukan
+    // mengirim request baru dan membuat riwayat duplikat.
+    dupeRequestRef.current.promise
       .then((data) => {
         if (active) setResult(data.data);
       })
@@ -1104,6 +1127,207 @@ function WishlistPage({ onBack }) {
 }
 
 
+function HistoryPage({ onBack }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [clearing, setClearing] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const loadHistory = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await api.history();
+      setItems(response.data || []);
+    } catch (err) {
+      setError(err.message || "Riwayat pencarian belum dapat dimuat.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
+
+  const handleRemove = async (historyId) => {
+    setBusyId(historyId);
+    setError("");
+    setNotice("");
+
+    try {
+      await api.removeHistory(historyId);
+      setItems((current) => current.filter((item) => item.id !== historyId));
+      setNotice("Riwayat pencarian berhasil dihapus.");
+    } catch (err) {
+      setError(err.message || "Riwayat gagal dihapus.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleClearAll = async () => {
+    setClearing(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await api.clearHistory();
+      setItems([]);
+      setConfirmClear(false);
+      setNotice(
+        `${response.deleted_count ?? items.length} riwayat berhasil dihapus.`
+      );
+    } catch (err) {
+      setError(err.message || "Seluruh riwayat gagal dihapus.");
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const formatDateTime = (value) => {
+    if (!value) return "Waktu tidak tersedia";
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "Waktu tidak tersedia";
+
+    return date.toLocaleString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  };
+
+  return (
+    <main className="history-page">
+      <button className="back-link" onClick={onBack}>
+        ← Kembali ke katalog
+      </button>
+
+      <section className="history-heading">
+        <div>
+          <p className="overline">YOUR SEARCH ACTIVITY</p>
+          <h1>Riwayat Pencarian</h1>
+          <p>Temukan kembali produk dan pencarian dupe yang pernah kamu lakukan.</p>
+        </div>
+
+        {!loading && !error && items.length > 0 && (
+          <div className="history-heading-actions">
+            <span className="history-count">{items.length} pencarian tersimpan</span>
+            <button
+              type="button"
+              className="history-clear-button"
+              onClick={() => setConfirmClear((value) => !value)}
+              disabled={clearing}
+            >
+              Hapus semua
+            </button>
+          </div>
+        )}
+      </section>
+
+      {confirmClear && items.length > 0 && (
+        <div className="history-confirm-clear" role="alertdialog" aria-label="Konfirmasi hapus semua riwayat">
+          <p>Hapus seluruh riwayat pencarian? Tindakan ini tidak dapat dibatalkan.</p>
+          <div>
+            <button
+              type="button"
+              className="history-cancel-button"
+              onClick={() => setConfirmClear(false)}
+              disabled={clearing}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              className="history-confirm-button"
+              onClick={handleClearAll}
+              disabled={clearing}
+            >
+              {clearing ? "Menghapus..." : "Ya, hapus semua"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {notice && (
+        <p className="history-notice" role="status">{notice}</p>
+      )}
+
+      {error && (
+        <div className="history-error" role="alert">
+          <p>{error}</p>
+          <button type="button" onClick={loadHistory}>Coba lagi</button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="state-message">Memuat riwayat pencarian...</div>
+      ) : error ? null : items.length > 0 ? (
+        <div className="history-list">
+          {items.map((item) => (
+            <article className="history-card" key={item.id}>
+              <div className="history-card-image">
+                <ImagePanel
+                  src={item.image_url}
+                  label={item.nama_produk}
+                />
+              </div>
+
+              <div className="history-card-content">
+                <div className="history-card-topline">
+                  <span className="eyebrow">{item.brand}</span>
+                  <span className="history-category">{item.kategori || "Fashion"}</span>
+                </div>
+
+                <h2>{item.nama_produk}</h2>
+                <strong className="history-product-price">{formatPrice(item.harga)}</strong>
+                <p className="history-date">Dicari pada {formatDateTime(item.created_at)}</p>
+
+                <div className="history-details">
+                  <div>
+                    <span>Budget maksimal</span>
+                    <strong>{formatPrice(item.max_price)}</strong>
+                  </div>
+                  <div>
+                    <span>Dupe ditemukan</span>
+                    <strong>{item.result_count} produk</strong>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="history-remove-button"
+                  onClick={() => handleRemove(item.id)}
+                  disabled={busyId === item.id}
+                >
+                  {busyId === item.id ? "Menghapus..." : "Hapus riwayat ini"}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <section className="history-empty">
+          <span aria-hidden="true">◷</span>
+          <h2>Belum ada riwayat pencarian.</h2>
+          <p>Setiap pencarian dupe yang berhasil akan tersimpan di sini secara otomatis.</p>
+          <button className="primary-button history-empty-button" onClick={onBack}>
+            Mulai mencari dupe <span>→</span>
+          </button>
+        </section>
+      )}
+    </main>
+  );
+}
+
+
 export default function App() {
   const [selected, setSelected] = useState(null);
   const [comparison, setComparison] = useState(null);
@@ -1115,18 +1339,21 @@ export default function App() {
   const [authMode, setAuthMode] = useState("login");
   const [showPremium, setShowPremium] = useState(false);
   const [showWishlist, setShowWishlist] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   const goHome = () => {
     setSelected(null);
     setComparison(null);
     setShowPremium(false);
     setShowWishlist(false);
+    setShowHistory(false);
   };
 
   const openPremium = () => {
     setSelected(null);
     setComparison(null);
     setShowWishlist(false);
+    setShowHistory(false);
     setShowPremium(true);
   };
 
@@ -1144,7 +1371,26 @@ export default function App() {
     setSelected(null);
     setComparison(null);
     setShowPremium(false);
+    setShowHistory(false);
     setShowWishlist(true);
+  };
+
+  const openHistory = () => {
+    if (!user) {
+      openAuth("login");
+      return;
+    }
+
+    if (user.plan !== "premium") {
+      openPremium();
+      return;
+    }
+
+    setSelected(null);
+    setComparison(null);
+    setShowPremium(false);
+    setShowWishlist(false);
+    setShowHistory(true);
   };
 
   const openAuth = (mode) => {
@@ -1198,6 +1444,7 @@ export default function App() {
         onLogout={handleLogout}
         onOpenPremium={openPremium}
         onOpenWishlist={openWishlist}
+        onOpenHistory={openHistory}
       />
 
       <div className="api-status">
@@ -1226,6 +1473,8 @@ export default function App() {
         />
       ) : showWishlist ? (
         <WishlistPage onBack={goHome} />
+      ) : showHistory ? (
+        <HistoryPage onBack={goHome} />
       ) : showPremium ? (
         <PremiumPage
           user={user}
