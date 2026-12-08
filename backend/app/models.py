@@ -244,3 +244,40 @@ class UserWishlist(Base):
 
     user: Mapped[User] = relationship()
     dupe_product: Mapped[DupeProduct] = relationship()
+
+
+
+class UserSearchHistory(Base):
+    __tablename__ = "user_search_histories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    high_end_product_id: Mapped[int] = mapped_column(
+        ForeignKey("high_end_products.id"),
+        nullable=False
+    )
+
+    max_price: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    result_count: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False
+    )
+
+    user: Mapped[User] = relationship()
+    high_end_product: Mapped[HighEndProduct] = relationship()
