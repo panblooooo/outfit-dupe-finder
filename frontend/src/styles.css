@@ -358,3 +358,53 @@
     padding: 25px;
   }
 }
+
+/* =====================================
+   WISHLIST BUTTON
+===================================== */
+
+.wishlist-button {
+  width: 100%;
+  min-height: 38px;
+  padding: 9px 12px;
+  margin: 0 0 10px;
+
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+
+  background: #fffefa;
+  color: var(--accent);
+
+  font-size: 11px;
+  font-weight: 700;
+
+  transition: all 0.2s ease;
+}
+
+.wishlist-button:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.wishlist-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.wishlist-notice {
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  border-radius: 7px;
+  background: #edf5ee;
+  color: #43845c;
+  font-size: 11px;
+}
+
+.wishlist-error {
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  border-radius: 7px;
+  background: #fbeceb;
+  color: #b52c2c;
+  font-size: 11px;
+}

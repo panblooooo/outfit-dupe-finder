@@ -211,3 +211,36 @@ class UserSession(Base):
         DateTime,
         default=lambda: datetime.now(timezone.utc),
     )
+
+
+class UserWishlist(Base):
+    __tablename__ = "user_wishlists"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "dupe_product_id",
+            name="uq_user_wishlist"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    dupe_product_id: Mapped[int] = mapped_column(
+        ForeignKey("dupe_products.id"),
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False
+    )
+
+    user: Mapped[User] = relationship()
+    dupe_product: Mapped[DupeProduct] = relationship()

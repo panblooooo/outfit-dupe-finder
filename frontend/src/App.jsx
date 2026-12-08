@@ -1,4 +1,3 @@
-
 import React, {
   useCallback,
   useEffect,
@@ -7,6 +6,7 @@ import React, {
 } from "react";
 
 import { api } from "./api";
+import "./wishlist-page.css";
 
 
 const CATEGORIES = [
@@ -83,8 +83,7 @@ function ImagePanel({
 }
 
 
-
-function Header({ onHome, user, onOpenAuth, onLogout, onOpenPremium }) {
+function Header({ onHome, user, onOpenAuth, onLogout, onOpenPremium, onOpenWishlist }) {
   return (
     <header className="site-header">
       <Logo onHome={onHome} />
@@ -99,6 +98,13 @@ function Header({ onHome, user, onOpenAuth, onLogout, onOpenPremium }) {
 
         {user ? (
           <>
+            <button
+              className="header-button"
+              onClick={onOpenWishlist}
+            >
+              {user.plan === "premium" ? "Wishlist" : "Wishlist Premium"}
+            </button>
+
             <span className="account-badge">
               {user.email}
               <strong>
@@ -360,7 +366,7 @@ function PremiumPage({ user, onBack }) {
 
           {isPremium && user.premium_until && (
             <p className="premium-expiry">
-              Berlaku sampai:{" "}
+              Berlaku sampai: {" "}
               {new Date(user.premium_until).toLocaleDateString("id-ID")}
             </p>
           )}
@@ -368,14 +374,13 @@ function PremiumPage({ user, onBack }) {
       </section>
 
       <p className="premium-disclaimer">
-        Fitur wishlist, riwayat pencarian, dan filter lanjutan
-        masih dalam tahap pengembangan. Pembayaran Premium
-        belum tersedia.
+        Fitur Wishlist sudah tersedia untuk pengguna Premium.
+        Riwayat pencarian dan filter lanjutan masih dalam tahap
+        pengembangan. Pembayaran Premium belum tersedia.
       </p>
     </main>
   );
 }
-
 
 
 function ProductCard({ product, onSelect }) {
@@ -694,10 +699,21 @@ function Detail({ productId, onBack, onCompare }) {
 }
 
 
-function Comparison({ product, budget, onBack }) {
+function Comparison({
+  product,
+  budget,
+  onBack,
+  user,
+  onOpenPremium
+}) {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [wishlistIds, setWishlistIds] = useState([]);
+  const [wishlistBusyId, setWishlistBusyId] = useState(null);
+  const [wishlistNotice, setWishlistNotice] = useState("");
+  const [wishlistError, setWishlistError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -720,6 +736,72 @@ function Comparison({ product, budget, onBack }) {
       active = false;
     };
   }, [product.id, budget]);
+
+  // Ambil daftar Wishlist saat halaman rekomendasi dibuka oleh akun Premium.
+  useEffect(() => {
+    let active = true;
+
+    setWishlistIds([]);
+    setWishlistNotice("");
+    setWishlistError("");
+
+    if (user?.plan !== "premium") {
+      return () => {
+        active = false;
+      };
+    }
+
+    api.wishlist()
+      .then((response) => {
+        if (active) {
+          setWishlistIds(
+            (response.data || []).map(
+              (item) => item.dupe_product_id
+            )
+          );
+        }
+      })
+      .catch((err) => {
+        if (active) setWishlistError(err.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.plan]);
+
+  const handleWishlist = async (dupeProductId) => {
+    if (user?.plan !== "premium") {
+      onOpenPremium();
+      return;
+    }
+
+    setWishlistBusyId(dupeProductId);
+    setWishlistNotice("");
+    setWishlistError("");
+
+    try {
+      if (wishlistIds.includes(dupeProductId)) {
+        await api.removeWishlist(dupeProductId);
+
+        setWishlistIds((ids) =>
+          ids.filter((id) => id !== dupeProductId)
+        );
+
+        setWishlistNotice("Produk dihapus dari Wishlist.");
+      } else {
+        await api.addWishlist(dupeProductId);
+
+        setWishlistIds((ids) => [...ids, dupeProductId]);
+
+        setWishlistNotice("Produk berhasil disimpan ke Wishlist.");
+      }
+    } catch (err) {
+      setWishlistError(err.message);
+    } finally {
+      setWishlistBusyId(null);
+    }
+  };
 
   return (
     <main className="comparison-page">
@@ -766,6 +848,18 @@ function Comparison({ product, budget, onBack }) {
             </span>
           </div>
 
+          {wishlistNotice && (
+            <p className="wishlist-notice" role="status">
+              {wishlistNotice}
+            </p>
+          )}
+
+          {wishlistError && (
+            <p className="wishlist-error" role="alert">
+              {wishlistError}
+            </p>
+          )}
+
           {loading ? (
             <div className="state-message">
               Mencari alternatif terbaik...
@@ -804,6 +898,21 @@ function Comparison({ product, budget, onBack }) {
                       Hemat {formatPrice(item.price_diff?.nominal)}
                     </p>
 
+                    <button
+                      type="button"
+                      className="wishlist-button"
+                      disabled={wishlistBusyId === item.id}
+                      onClick={() => handleWishlist(item.id)}
+                    >
+                      {wishlistBusyId === item.id
+                        ? "Memproses..."
+                        : user?.plan !== "premium"
+                        ? "♡ Wishlist Premium"
+                        : wishlistIds.includes(item.id)
+                        ? "♥ Hapus dari Wishlist"
+                        : "♡ Simpan ke Wishlist"}
+                    </button>
+
                     {item.product_url ? (
                       <a
                         className="buy-button"
@@ -839,6 +948,161 @@ function Comparison({ product, budget, onBack }) {
 }
 
 
+function WishlistPage({ onBack }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busyId, setBusyId] = useState(null);
+
+  const loadWishlist = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await api.wishlist();
+      setItems(response.data || []);
+    } catch (err) {
+      setError(err.message || "Wishlist belum dapat dimuat.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadWishlist();
+  }, [loadWishlist]);
+
+  const handleRemove = async (dupeProductId) => {
+    setBusyId(dupeProductId);
+    setError("");
+    setNotice("");
+
+    try {
+      await api.removeWishlist(dupeProductId);
+      setItems((current) =>
+        current.filter((item) => item.dupe_product_id !== dupeProductId)
+      );
+      setNotice("Produk berhasil dihapus dari Wishlist.");
+    } catch (err) {
+      setError(err.message || "Produk gagal dihapus dari Wishlist.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <main className="wishlist-page">
+      <button className="back-link" onClick={onBack}>
+        ← Kembali ke katalog
+      </button>
+
+      <section className="wishlist-heading">
+        <p className="overline">YOUR SAVED LOCAL FINDS</p>
+        <h1>Wishlist</h1>
+        <p>
+          Kumpulan alternatif fashion yang kamu simpan.
+        </p>
+        {!loading && !error && (
+          <span className="wishlist-count">
+            {items.length} produk tersimpan
+          </span>
+        )}
+      </section>
+
+      {notice && (
+        <p className="wishlist-notice" role="status">
+          {notice}
+        </p>
+      )}
+
+      {error && (
+        <div className="wishlist-page-error" role="alert">
+          <p>{error}</p>
+          <button className="wishlist-retry-button" onClick={loadWishlist}>
+            Coba lagi
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="state-message">Memuat Wishlist...</div>
+      ) : error ? null : items.length > 0 ? (
+        <div className="wishlist-grid">
+          {items.map((item) => (
+            <article className="wishlist-card" key={item.id}>
+              <div className="wishlist-card-image">
+                <ImagePanel
+                  src={item.image_url}
+                  label={item.nama_produk}
+                />
+              </div>
+
+              <div className="wishlist-card-info">
+                <span className="eyebrow">{item.brand_lokal}</span>
+                <h2>{item.nama_produk}</h2>
+                <strong className="wishlist-price">
+                  {formatPrice(item.harga)}
+                </strong>
+
+                <p className="wishlist-date">
+                  Disimpan {item.created_at
+                    ? new Date(item.created_at).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric"
+                      })
+                    : ""}
+                </p>
+
+                <div className="wishlist-card-actions">
+                  {item.product_url ? (
+                    <a
+                      className="buy-button"
+                      href={item.product_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Lihat Produk <span>↗</span>
+                    </a>
+                  ) : (
+                    <span className="wishlist-no-link">
+                      Tautan produk belum tersedia
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    className="wishlist-remove-button"
+                    disabled={busyId === item.dupe_product_id}
+                    onClick={() => handleRemove(item.dupe_product_id)}
+                  >
+                    {busyId === item.dupe_product_id
+                      ? "Menghapus..."
+                      : "♥ Hapus dari Wishlist"}
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="wishlist-empty">
+          <span className="wishlist-empty-heart">♡</span>
+          <h2>Wishlist kamu masih kosong.</h2>
+          <p>
+            Simpan dupe favorit dari halaman hasil rekomendasi. Produk yang
+            kamu pilih akan muncul di sini.
+          </p>
+          <button className="primary-button wishlist-empty-button" onClick={onBack}>
+            Jelajahi katalog <span>→</span>
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}
+
 
 export default function App() {
   const [selected, setSelected] = useState(null);
@@ -850,17 +1114,37 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [showPremium, setShowPremium] = useState(false);
+  const [showWishlist, setShowWishlist] = useState(false);
 
   const goHome = () => {
     setSelected(null);
     setComparison(null);
     setShowPremium(false);
+    setShowWishlist(false);
   };
 
   const openPremium = () => {
     setSelected(null);
     setComparison(null);
+    setShowWishlist(false);
     setShowPremium(true);
+  };
+
+  const openWishlist = () => {
+    if (!user) {
+      openAuth("login");
+      return;
+    }
+
+    if (user.plan !== "premium") {
+      openPremium();
+      return;
+    }
+
+    setSelected(null);
+    setComparison(null);
+    setShowPremium(false);
+    setShowWishlist(true);
   };
 
   const openAuth = (mode) => {
@@ -913,6 +1197,7 @@ export default function App() {
         onOpenAuth={openAuth}
         onLogout={handleLogout}
         onOpenPremium={openPremium}
+        onOpenWishlist={openWishlist}
       />
 
       <div className="api-status">
@@ -935,8 +1220,12 @@ export default function App() {
         <Comparison
           product={selected}
           budget={budget}
+          user={user}
+          onOpenPremium={openPremium}
           onBack={() => setComparison(null)}
         />
+      ) : showWishlist ? (
+        <WishlistPage onBack={goHome} />
       ) : showPremium ? (
         <PremiumPage
           user={user}
