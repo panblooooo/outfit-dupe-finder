@@ -139,6 +139,23 @@ export const api = {
       `/products/${id}/dupes?max_price=${maxPrice}&limit=${limit}`
     ),
 
+    // =========================
+  // WISHLIST PREMIUM
+  // =========================
+
+  wishlist: () =>
+    request("/wishlist"),
+
+  addWishlist: (dupeProductId) =>
+    request(`/wishlist/${dupeProductId}`, {
+      method: "POST"
+    }),
+
+  removeWishlist: (dupeProductId) =>
+    request(`/wishlist/${dupeProductId}`, {
+      method: "DELETE"
+    }),
+
   // =========================
   // STATUS API
   // =========================
