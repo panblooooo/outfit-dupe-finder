@@ -5,6 +5,7 @@ import { useRouter, RouterView } from "vue-router";
 
 import { api } from "./api";
 import Header from "./components/Header.vue";
+import Footer from "./components/Footer.vue";
 import AuthPanel from "./components/AuthPanel.vue";
 
 const router = useRouter();
@@ -110,7 +111,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app app-shell flex min-h-screen flex-col">
     <Header
       :user="user"
       @home="router.push('/')"
@@ -129,6 +130,7 @@ onMounted(async () => {
           offline: health === 'offline',
         }"
       ></span>
+
       <span>
         {{
           health === "checking"
@@ -140,7 +142,7 @@ onMounted(async () => {
       </span>
     </div>
 
-    <main>
+    <main class="flex-1">
       <RouterView v-slot="{ Component }">
         <component
           :is="Component"
@@ -149,13 +151,7 @@ onMounted(async () => {
       </RouterView>
     </main>
 
-    <footer class="site-footer">
-      <div>
-        <strong>DUPE FINDER</strong>
-        <p>Gaya lebih cerdas, dukung brand lokal.</p>
-      </div>
-      <span>© 2026 Outfit Dupe Finder</span>
-    </footer>
+    <Footer />
 
     <AuthPanel
       v-if="authOpen"

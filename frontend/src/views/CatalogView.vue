@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
 
       <div
         v-else-if="visibleProducts.length"
-        class="product-grid"
+        class="product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5"
       >
         <button
           v-for="product in visibleProducts"

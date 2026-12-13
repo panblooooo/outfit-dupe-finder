@@ -98,7 +98,9 @@ onMounted(loadWishlist);
       </button>
     </div>
 
-    <div v-else-if="items.length > 0" class="wishlist-grid">
+    <div v-else-if="items.length > 0"
+  class="wishlist-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+>
       <article
         v-for="item in items"
         :key="item.id"
