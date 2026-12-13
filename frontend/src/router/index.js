@@ -1,4 +1,5 @@
-﻿import { createRouter, createWebHistory } from "vue-router";
+﻿
+import { createRouter, createWebHistory } from "vue-router";
 
 const routes = [
   {
@@ -30,6 +31,11 @@ const routes = [
     path: "/history",
     name: "history",
     component: () => import("../views/HistoryView.vue"),
+  },
+  {
+    path: "/verify-email",
+    name: "verify-email",
+    component: () => import("../views/VerifyEmailView.vue"),
   },
 ];
 

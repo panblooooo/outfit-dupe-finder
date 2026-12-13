@@ -102,6 +102,20 @@ export const api = {
     return result;
   },
 
+  verifyEmail: (token) =>
+    request("/auth/verify-email", {
+      method: "POST",
+      authenticated: false,
+      body: { token }
+    }),
+
+  resendVerification: (email) =>
+    request("/auth/resend-verification", {
+      method: "POST",
+      authenticated: false,
+      body: { email }
+    }),
+
   me: () =>
     request("/auth/me"),
 
