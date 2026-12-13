@@ -171,7 +171,10 @@ onMounted(loadHistory);
 
     <div v-else-if="error"></div>
 
-    <div v-else-if="items.length > 0" class="history-list">
+    <div
+  v-else-if="items.length > 0"
+  class="history-list flex flex-col gap-4"
+>
       <article
         v-for="item in items"
         :key="item.id"

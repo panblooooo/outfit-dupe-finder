@@ -323,7 +323,7 @@ async function handleWishlist(id) {
 
         <div
           v-else-if="result?.results?.length"
-          class="dupe-grid"
+           class="dupe-grid grid !grid-cols-1 sm:!grid-cols-2 !gap-4"
         >
           <article
             v-for="item in result.results"
