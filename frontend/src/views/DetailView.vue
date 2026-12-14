@@ -30,8 +30,8 @@ const min = computed(() =>
 
 const max = computed(() =>
   Math.min(
-    500000,
-    product.value?.budget_range?.max || 500000
+    700000,
+    product.value?.budget_range?.max ?? 700000
   )
 );
 
@@ -84,8 +84,8 @@ watch(
       product.value = data;
 
       const budgetMax = Math.min(
-        500000,
-        data.budget_range?.max || 500000
+        700000,
+        data.budget_range?.max || 700000
       );
 
       budget.value = Math.min(350000, budgetMax);
