@@ -19,7 +19,7 @@ def send_verification_email(to_email: str, token: str) -> None:
     sender = os.getenv("SMTP_FROM") or smtp_username
     frontend_url = os.getenv(
         "FRONTEND_URL",
-        "http://localhost:5173"
+        "https://outfit-dupe-finder-ina9.vercel.app"
     ).rstrip("/")
 
     if not all([smtp_host, smtp_username, smtp_password, sender]):
