@@ -238,6 +238,15 @@ export const api = {
     }),
 
   // =========================
+  // PEMBAYARAN PREMIUM
+  // =========================
+
+  createPayment: () =>
+    request("/payments/create", {
+      method: "POST"
+    }),
+  
+  // =========================
   // STATUS API
   // =========================
 
