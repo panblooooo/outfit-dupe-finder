@@ -98,7 +98,11 @@ Kueri pengguna:
     interaction = client.interactions.create(
         model=model,
         input=prompt,
-        response_format=SmartSearchInterpretation.model_json_schema(),
+        response_format={
+            "type": "text",
+            "mime_type": "application/json",
+            "schema": SmartSearchInterpretation.model_json_schema(),
+        },
     )
 
     output_text = getattr(interaction, "output_text", None)
