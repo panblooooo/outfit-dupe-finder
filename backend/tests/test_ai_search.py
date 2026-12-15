@@ -2,12 +2,14 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models
 from app.database import Base
+from app.routers.ai_search import SmartSearchRequest
 from app.services import ai_search
 from app.services.ai_search_rate_limit import consume_ai_search_request
 
@@ -27,6 +29,17 @@ def db_session():
 
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
+
+
+def test_validasi_kueri_menerima_panjang_2_sampai_120_karakter():
+    assert SmartSearchRequest(query="ab").query == "ab"
+    assert SmartSearchRequest(query="x" * 120).query == "x" * 120
+
+    with pytest.raises(ValidationError):
+        SmartSearchRequest(query="a")
+
+    with pytest.raises(ValidationError):
+        SmartSearchRequest(query="x" * 121)
 
 
 def test_alias_atribut_indonesia_inggris_dicocokkan_dua_arah():
@@ -63,7 +76,7 @@ def test_validasi_atribut_tidak_menyimpulkan_workwear_dari_work_jacket():
     )
 
 
-def test_pencocokan_jenis_produk_mendukung_sinonim_dan_hyphen():
+def test_pencocokan_jenis_produk_mendukung_sinonim_hyphen_dan_typo():
     assert ai_search._matches_product_type(
         "Uniqlo Work Jacket",
         "jaket kerja",
@@ -72,6 +85,11 @@ def test_pencocokan_jenis_produk_mendukung_sinonim_dan_hyphen():
     assert ai_search._matches_product_type(
         "Massimo Dutti Wide Leg Trousers",
         "wide-leg pants",
+    )
+
+    assert ai_search._matches_product_type(
+        "Uniqlo Work Jacket",
+        "work jackte",
     )
 
     assert not ai_search._matches_product_type(
@@ -166,6 +184,37 @@ def test_ai_search_mencocokkan_produk_dengan_alias_database(db_session, monkeypa
         "fit": "boxy",
     }
     assert result["meta"]["no_results"] is False
+
+
+def test_ai_search_memberi_status_kosong_jika_produk_tidak_cocok(
+    db_session,
+    monkeypatch,
+):
+    category = models.Category(nama_kategori="Outer")
+    db_session.add(category)
+    db_session.commit()
+
+    parsed = ai_search.SmartSearchInterpretation(
+        category="Outer",
+        product_type="biker jacket",
+        keywords=[],
+        warna=None,
+        bahan=None,
+        fit=None,
+        style=None,
+        summary="Mencari jaket biker.",
+    )
+    monkeypatch.setattr(
+        ai_search,
+        "_interpret_query",
+        lambda query, categories, vocab: parsed,
+    )
+
+    result = ai_search.search_catalog_with_ai(db_session, "biker jacket")
+
+    assert result["data"] == []
+    assert result["meta"]["total"] == 0
+    assert result["meta"]["no_results"] is True
 
 
 def test_pembatasan_ai_search_disimpan_dan_di_reset_per_window(db_session):
