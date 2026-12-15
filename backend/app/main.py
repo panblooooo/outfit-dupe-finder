@@ -13,6 +13,7 @@ from .routers import (
     wishlist,
     history,
     payments,
+    ai_search,
 )
 
 
@@ -40,6 +41,7 @@ app.include_router(auth.router)
 app.include_router(wishlist.router)
 app.include_router(history.router)
 app.include_router(payments.router)
+app.include_router(ai_search.router)
 
 
 # HEALTH CHECK
