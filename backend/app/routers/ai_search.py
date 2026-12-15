@@ -43,5 +43,5 @@ def ai_smart_search(
         logger.exception("AI Smart Search gagal: %s", type(exc).__name__)
         raise HTTPException(
             status_code=502,
-            detail="AI Smart Search sedang tidak dapat memproses pencarian. Coba lagi.",
+            detail="AI Smart Search sedang tidak dapat memproses pencarian. Periksa konfigurasi GROQ_API_KEY dan log backend.",
         ) from exc
