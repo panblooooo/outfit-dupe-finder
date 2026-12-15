@@ -210,17 +210,70 @@ def _product_type_candidates(product_type: str) -> list[str]:
     return [candidate for candidate in candidates if candidate]
 
 
+def _within_one_typo(token: str, candidate: str) -> bool:
+    """Terima satu salah ketik sederhana, termasuk dua huruf tertukar."""
+    if abs(len(token) - len(candidate)) > 1:
+        return False
+
+    if len(token) == len(candidate):
+        differences = [
+            index
+            for index, (left, right) in enumerate(zip(token, candidate))
+            if left != right
+        ]
+        if len(differences) == 1:
+            return True
+        if len(differences) == 2:
+            first, second = differences
+            return (
+                second == first + 1
+                and token[first] == candidate[second]
+                and token[second] == candidate[first]
+            )
+        return False
+
+    shorter, longer = (
+        (token, candidate)
+        if len(token) < len(candidate)
+        else (candidate, token)
+    )
+    short_index = 0
+    long_index = 0
+    skipped = False
+
+    while short_index < len(shorter) and long_index < len(longer):
+        if shorter[short_index] == longer[long_index]:
+            short_index += 1
+            long_index += 1
+            continue
+
+        if skipped:
+            return False
+
+        skipped = True
+        long_index += 1
+
+    return True
+
+
 def _token_matches(token: str, available_tokens: set[str]) -> bool:
     if token in available_tokens:
         return True
 
     # Bentuk jamak bahasa Inggris yang umum pada nama katalog.
     if token.endswith("ies") and len(token) > 4:
-        return token[:-3] + "y" in available_tokens
+        if token[:-3] + "y" in available_tokens:
+            return True
     if token.endswith("s") and len(token) > 4:
-        return token[:-1] in available_tokens
+        if token[:-1] in available_tokens:
+            return True
 
-    return False
+    # Fuzzy matching hanya untuk token cukup panjang agar tidak terlalu longgar.
+    return len(token) >= 5 and any(
+        _within_one_typo(token, candidate)
+        for candidate in available_tokens
+        if len(candidate) >= 5
+    )
 
 
 def _matches_product_type(product_name: str, product_type: str | None) -> bool:
