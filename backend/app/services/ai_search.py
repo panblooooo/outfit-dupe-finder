@@ -2,8 +2,8 @@ import json
 import os
 import re
 
-from google import genai
-from pydantic import BaseModel, Field
+from groq import Groq
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from .. import models
@@ -11,6 +11,8 @@ from .catalog import attrs_of
 
 
 class SmartSearchInterpretation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     category: str | None = Field(
         description="Nama kategori yang persis sama dengan salah satu kategori database, atau null."
     )
@@ -64,14 +66,14 @@ def _tokens(value: str | None) -> list[str]:
 
 
 def _interpret_query(query: str, categories: list[str], vocab: dict[str, list[str]]):
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
-        raise RuntimeError("GEMINI_API_KEY belum dikonfigurasi pada backend.")
+        raise RuntimeError("GROQ_API_KEY belum dikonfigurasi pada backend.")
 
-    client = genai.Client(api_key=api_key)
-    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    client = Groq(api_key=api_key)
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
-    prompt = f"""
+    system_prompt = """
 Kamu adalah pengurai kueri untuk fitur AI Smart Search pada katalog fashion.
 Tugasmu hanya memahami maksud pencarian produk fashion dan mengembalikan data terstruktur.
 
@@ -84,7 +86,10 @@ Aturan:
 - keywords hanya berisi brand atau nama khusus yang benar-benar disebutkan pengguna. Jangan mengulang product_type atau atribut.
 - Jangan membuat kategori atau nilai atribut baru.
 - summary harus singkat, informatif, dan berbahasa Indonesia. Sebutkan hanya kriteria yang berhasil dikenali.
+- Semua properti pada respons wajib diisi. Gunakan null untuk nilai yang tidak diketahui dan [] jika tidak ada keyword.
+"""
 
+    user_prompt = f"""
 Kategori yang tersedia:
 {json.dumps(categories, ensure_ascii=False)}
 
@@ -95,25 +100,32 @@ Kueri pengguna:
 {json.dumps(query, ensure_ascii=False)}
 """
 
-    interaction = client.interactions.create(
+    completion = client.chat.completions.create(
         model=model,
-        input=prompt,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
         response_format={
-            "type": "text",
-            "mime_type": "application/json",
-            "schema": SmartSearchInterpretation.model_json_schema(),
+            "type": "json_schema",
+            "json_schema": {
+                "name": "smart_search_interpretation",
+                "strict": True,
+                "schema": SmartSearchInterpretation.model_json_schema(),
+            },
         },
+        max_completion_tokens=1200,
     )
 
-    output_text = getattr(interaction, "output_text", None)
+    output_text = completion.choices[0].message.content
     if not output_text:
-        raise ValueError("Gemini tidak mengembalikan hasil pencarian.")
+        raise ValueError("Model AI tidak mengembalikan hasil pencarian.")
 
     return SmartSearchInterpretation.model_validate_json(output_text)
 
 
 def search_catalog_with_ai(db, query: str) -> dict:
-    """Pahami kueri dengan Gemini lalu cocokkan ke katalog high-end yang tersedia."""
+    """Pahami kueri dengan model AI lalu cocokkan ke katalog high-end yang tersedia."""
     categories = db.scalars(
         select(models.Category).order_by(models.Category.nama_kategori)
     ).all()
@@ -174,8 +186,6 @@ def search_catalog_with_ai(db, query: str) -> dict:
     for product in products:
         searchable_name = f"{product.brand} {product.nama_produk}".casefold()
 
-        # Jenis produk harus cocok dengan nama/brand produk. Kriteria ini
-        # mencegah kueri "work jacket" menampilkan semua produk kategori Outer.
         # Semua kriteria teks yang dikenali (jenis produk dan brand)
         # harus benar-benar muncul di nama atau brand katalog.
         text_tokens = product_type_tokens + keyword_tokens
@@ -184,7 +194,7 @@ def search_catalog_with_ai(db, query: str) -> dict:
         ):
             continue
 
-        # Bila Gemini tidak mengenali kriteria apa pun, jangan tampilkan
+        # Bila model tidak mengenali kriteria apa pun, jangan tampilkan
         # seluruh katalog sebagai hasil pencarian.
         if (
             not category_name
