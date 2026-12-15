@@ -1,4 +1,3 @@
-import json
 import os
 import re
 
@@ -176,16 +175,26 @@ def search_catalog_with_ai(db, query: str) -> dict:
 
         # Jenis produk harus cocok dengan nama/brand produk. Kriteria ini
         # mencegah kueri "work jacket" menampilkan semua produk kategori Outer.
-        if product_type_tokens and not all(
-            token in searchable_name for token in product_type_tokens
+        # Semua kriteria teks yang dikenali (jenis produk dan brand)
+        # harus benar-benar muncul di nama atau brand katalog.
+        text_tokens = product_type_tokens + keyword_tokens
+        if text_tokens and not all(
+            token in searchable_name for token in text_tokens
         ):
             continue
 
-        # Jika pengguna hanya menyebut brand/kata pengenal, gunakan kata itu.
-        if not product_type_tokens and keyword_tokens and not all(
-            token in searchable_name for token in keyword_tokens
+        # Bila Gemini tidak mengenali kriteria apa pun, jangan tampilkan
+        # seluruh katalog sebagai hasil pencarian.
+        if (
+            not category_name
+            and not text_tokens
+            and not active_attributes
         ):
-            continue
+            fallback_tokens = _tokens(query)
+            if not fallback_tokens or not all(
+                token in searchable_name for token in fallback_tokens
+            ):
+                continue
 
         product_attributes = attrs_of(db, "high_end", product.id)
         attribute_match = all(
