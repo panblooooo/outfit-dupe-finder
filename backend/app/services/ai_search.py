@@ -172,6 +172,33 @@ def _was_attribute_mentioned(query: str, attribute: str, value: str) -> bool:
     )
 
 
+def _attribute_value_matches(
+    attribute: str,
+    selected_value: str,
+    product_values: list[str],
+) -> bool:
+    """
+    Cocokkan atribut dengan nilai produk, termasuk nilai majemuk seperti
+    'katun twill' ketika pengguna menyebut padanan umumnya 'cotton'.
+    """
+    selected_terms = _attribute_terms(attribute, selected_value)
+
+    for product_value in product_values:
+        product_terms = _attribute_terms(attribute, product_value)
+
+        if selected_terms.intersection(product_terms):
+            return True
+
+        # Nilai bahan sering lebih spesifik (misalnya katun twill/canvas)
+        # dibanding permintaan umum (cotton/katun). Izinkan istilah dasar
+        # satu kata cocok sebagai bagian nilai yang lebih spesifik.
+        for term in selected_terms:
+            if len(_tokens(term)) == 1 and _phrase_in_text(product_value, term):
+                return True
+
+    return False
+
+
 def _canonical_value(
     value: str | None,
     available_values: list[str],
@@ -462,9 +489,10 @@ def search_catalog_with_ai(db, query: str) -> dict:
 
         product_attributes = attrs_of(db, "high_end", product.id)
         attribute_match = all(
-            any(
-                value.casefold() == selected_value.casefold()
-                for value in product_attributes.get(attribute, [])
+            _attribute_value_matches(
+                attribute,
+                selected_value,
+                product_attributes.get(attribute, []),
             )
             for attribute, selected_value in active_attributes.items()
         )
