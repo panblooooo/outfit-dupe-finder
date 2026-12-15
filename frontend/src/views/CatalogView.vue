@@ -96,7 +96,13 @@ watch(
 );
 
 function selectProduct(product) {
-  router.push(`/product/${product.id}`);
+  router.push(\`/product/\${product.id}\`);
+}
+
+function resetAiSearch() {
+  category.value = "Semua";
+  aiInterpretation.value = null;
+  query.value = "";
 }
 
 async function runAiSearch() {
@@ -237,7 +243,7 @@ onBeforeUnmount(() => {
           v-for="product in visibleProducts"
           :key="product.id"
           class="product-card"
-          :aria-label="`Lihat ${productName(product)}`"
+          :aria-label="'Lihat ' + productName(product)"
           @click="selectProduct(product)"
         >
           <div class="card-image-wrap">
@@ -261,6 +267,23 @@ onBeforeUnmount(() => {
               {{ formatPrice(product.harga) }}
             </span>
           </div>
+        </button>
+      </div>
+
+      <div v-else-if="aiInterpretation" class="state-message ai-empty-state">
+        <strong>
+          {{ category === "Semua"
+            ? "Belum ada produk yang cocok."
+            : "Tidak ada produk pada kategori " + category + "." }}
+        </strong>
+        <span>
+          {{ aiInterpretation.summary }}
+        </span>
+        <small>
+          Coba kurangi satu atribut, gunakan istilah lain, atau kembali ke katalog untuk melihat semua produk.
+        </small>
+        <button type="button" @click="resetAiSearch">
+          Kembali ke katalog
         </button>
       </div>
 
@@ -326,6 +349,20 @@ onBeforeUnmount(() => {
   color: var(--muted);
   background: #fff;
   font-size: 10px;
+}
+.ai-empty-state button {
+  margin-top: 12px;
+  padding: 9px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  background: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ai-empty-state button:hover {
+  color: #fff;
+  background: var(--accent);
 }
 @media (max-width: 560px) {
   .search-controls { flex-direction: column; align-items: stretch; }
