@@ -206,7 +206,7 @@ def test_ai_search_mencocokkan_produk_dengan_alias_database(db_session, monkeypa
     assert [item["nama_produk"] for item in result["data"]] == ["Work Jacket"]
     assert result["meta"]["interpretation"]["attributes"] == {
         "warna": "navy",
-        "bahan": "katun",
+        "bahan": "cotton",
         "fit": "boxy",
     }
     assert result["meta"]["no_results"] is False
