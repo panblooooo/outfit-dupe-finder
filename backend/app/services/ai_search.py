@@ -1,3 +1,4 @@
+import json
 import os
 import re
 
@@ -85,13 +86,13 @@ Aturan:
 - summary harus singkat, informatif, dan berbahasa Indonesia. Sebutkan hanya kriteria yang berhasil dikenali.
 
 Kategori yang tersedia:
-${JSON.stringify(categories)}
+{json.dumps(categories, ensure_ascii=False)}
 
 Nilai atribut yang tersedia:
-${JSON.stringify(vocab)}
+{json.dumps(vocab, ensure_ascii=False)}
 
 Kueri pengguna:
-${JSON.stringify(query)}
+{json.dumps(query, ensure_ascii=False)}
 """
 
     interaction = client.interactions.create(
