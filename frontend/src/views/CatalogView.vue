@@ -96,7 +96,7 @@ watch(
 );
 
 function selectProduct(product) {
-  router.push(\`/product/\${product.id}\`);
+  router.push("/product/" + product.id);
 }
 
 function resetAiSearch() {
