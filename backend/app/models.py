@@ -299,6 +299,27 @@ class UserSearchHistory(Base):
     high_end_product: Mapped[HighEndProduct] = relationship()
 
 
+class AISearchRateLimit(Base):
+    """Counter kuota AI Smart Search per fingerprint klien dan jendela waktu."""
+
+    __tablename__ = "ai_search_rate_limits"
+
+    client_key: Mapped[str] = mapped_column(
+        String(64),
+        primary_key=True,
+    )
+
+    window_started_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+    )
+
+    request_count: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        nullable=False,
+    )
+
 
 class PaymentTransaction(Base):
     __tablename__ = "payment_transactions"
