@@ -291,23 +291,26 @@ def search_catalog_with_ai(db, query: str) -> dict:
             "kategori": category_lookup.get(product.category_id),
         })
 
-    summary_parts = []
+    summary = "Mencari"
     if parsed.product_type:
-        summary_parts.append(f"jenis produk {parsed.product_type}")
+        summary += f" {parsed.product_type}"
+    else:
+        summary += " produk fashion"
+
     if category_name:
-        summary_parts.append(f"kategori {category_name}")
+        summary += f" dalam kategori {category_name}"
 
     if active_attributes:
         attribute_summary = ", ".join(
             f"{attribute} {value}"
             for attribute, value in active_attributes.items()
         )
-        summary_parts.append(f"dengan atribut {attribute_summary}")
+        summary += f" dengan atribut {attribute_summary}"
     else:
-        summary_parts.append("tanpa filter atribut spesifik")
+        summary += " tanpa filter atribut spesifik"
 
     interpretation = {
-        "summary": "Mencari " + " di ".join(summary_parts) + ".",
+        "summary": summary + ".",
         "category": category_name,
         "product_type": parsed.product_type,
         "attributes": active_attributes,
