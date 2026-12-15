@@ -152,6 +152,15 @@ export const api = {
   product: (id) =>
     request(`/products/${id}`),
 
+  // AI SMART SEARCH
+  smartSearch: (query, { signal } = {}) =>
+    request("/products/ai-search", {
+      method: "POST",
+      authenticated: false,
+      body: { query },
+      signal,
+    }),
+
   // =========================
   // REKOMENDASI DUPE
   // =========================
