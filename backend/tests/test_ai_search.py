@@ -76,6 +76,26 @@ def test_validasi_atribut_tidak_menyimpulkan_workwear_dari_work_jacket():
     )
 
 
+def test_bahan_umum_cocok_dengan_bahan_majemuk():
+    assert ai_search._attribute_value_matches(
+        "bahan",
+        "cotton",
+        ["katun twill"],
+    )
+
+    assert ai_search._attribute_value_matches(
+        "bahan",
+        "katun",
+        ["katun canvas"],
+    )
+
+    assert not ai_search._attribute_value_matches(
+        "bahan",
+        "cotton",
+        ["wool blend"],
+    )
+
+
 def test_pencocokan_jenis_produk_mendukung_sinonim_hyphen_dan_typo():
     assert ai_search._matches_product_type(
         "Uniqlo Work Jacket",
@@ -117,7 +137,7 @@ def test_ai_search_mencocokkan_produk_dengan_alias_database(db_session, monkeypa
 
     attribute_values = [
         ("warna", "navy"),
-        ("bahan", "katun"),
+        ("bahan", "katun twill"),
         ("fit", "boxy"),
         ("style", "workwear"),
     ]
@@ -130,6 +150,12 @@ def test_ai_search_mencocokkan_produk_dengan_alias_database(db_session, monkeypa
         db_session.add(attribute)
         db_session.flush()
         attributes[attribute_type] = attribute
+
+    # Kosakata global juga dapat memuat istilah dari produk lain (misalnya
+    # bahan cotton pada dupe), sementara produk acuan memakai "katun twill".
+    db_session.add(
+        models.Attribute(tipe_atribut="bahan", nilai_atribut="cotton")
+    )
 
     work_jacket = models.HighEndProduct(
         brand="Uniqlo",
