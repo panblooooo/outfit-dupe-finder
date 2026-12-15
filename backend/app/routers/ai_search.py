@@ -1,9 +1,14 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..services.ai_search import search_catalog_with_ai
+
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter(
@@ -33,8 +38,9 @@ def ai_smart_search(
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        # Detail provider tidak dikirim ke browser agar credential dan
-        # informasi internal backend tidak ikut terekspos.
+        # Catat detail teknis di terminal backend, tanpa membuka credential
+        # atau informasi internal kepada browser.
+        logger.exception("AI Smart Search gagal: %s", type(exc).__name__)
         raise HTTPException(
             status_code=502,
             detail="AI Smart Search sedang tidak dapat memproses pencarian. Coba lagi.",
