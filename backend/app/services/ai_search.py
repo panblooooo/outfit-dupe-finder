@@ -94,22 +94,21 @@ Kueri pengguna:
 ${JSON.stringify(query)}
 """
 
-    response = client.models.generate_content(
+    interaction = client.interactions.create(
         model=model,
-        contents=prompt,
-        config={
-            "response_mime_type": "application/json",
-            "response_schema": SmartSearchInterpretation,
+        input=prompt,
+        response_format={
+            "type": "text",
+            "mime_type": "application/json",
+            "schema": SmartSearchInterpretation.model_json_schema(),
         },
     )
 
-    if response.parsed is not None:
-        return SmartSearchInterpretation.model_validate(response.parsed)
-
-    if not response.text:
+    output_text = getattr(interaction, "output_text", None)
+    if not output_text:
         raise ValueError("Gemini tidak mengembalikan hasil pencarian.")
 
-    return SmartSearchInterpretation.model_validate_json(response.text)
+    return SmartSearchInterpretation.model_validate_json(output_text)
 
 
 def search_catalog_with_ai(db, query: str) -> dict:
