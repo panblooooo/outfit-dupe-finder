@@ -465,11 +465,16 @@ File frontend/vercel.json menyediakan rewrite ke index.html agar rute Vue Router
 
 ## Dokumentasi dan Catatan
 
-- Dokumen **SRS (Software Requirements Specification)** menjelaskan kebutuhan fungsional, kebutuhan non-fungsional, use case, aturan bisnis, dan matriks keterlacakan sistem.
-- Dokumen **SDD (Software Design Document)** menjelaskan arsitektur, modul, endpoint, struktur data, alur proses, diagram, dan keterlacakan rancangan.
-- Folder docs/ pada repository menyimpan bukti pengujian dan gambar pendukung.
-- affiliate_url dan tabel historis affiliate_clicks masih dipertahankan untuk kompatibilitas data lama, tetapi tidak digunakan sebagai mekanisme monetisasi. Monetisasi yang dirancang pada versi ini adalah langganan Premium.
-- Aplikasi tidak memproses pembelian barang fashion secara langsung. Tautan product_url hanya membuka halaman produk penjual jika tersedia.
+Dokumen spesifikasi dan rancangan proyek dapat dibuka melalui Google Docs:
+
+- **SRS (Software Requirements Specification):** [Buka dokumen SRS](https://docs.google.com/document/d/1RuNlTNbr7OK-AJ9d5Oe80r52Mkaxk9_ukt03EmXhMcA/edit)
+- **SDD (Software Design Document):** [Buka dokumen SDD](https://docs.google.com/document/d/11D2_0NnHtFLBpfhg7Ib4qMrxCVwBYZrNC8JM7sr2AB8/edit)
+
+SRS menjelaskan kebutuhan fungsional, kebutuhan non-fungsional, use case, aturan bisnis, dan matriks keterlacakan sistem. SDD menjelaskan arsitektur, modul, endpoint, struktur data, alur proses, diagram, dan keterlacakan rancangan.
+
+Folder docs/ pada repository menyimpan bukti pengujian dan gambar pendukung. File affiliate_url dan tabel historis affiliate_clicks masih dipertahankan untuk kompatibilitas data lama, tetapi tidak digunakan sebagai mekanisme monetisasi. Monetisasi yang dirancang pada versi ini adalah langganan Premium.
+
+Aplikasi tidak memproses pembelian barang fashion secara langsung. Tautan product_url hanya membuka halaman produk penjual jika tersedia.
 
 ---
 
